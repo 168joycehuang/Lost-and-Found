@@ -89,6 +89,7 @@ create or replace function public.match_lost_items(
   search_text text,
   search_location text default null,
   search_from date default null,
+  search_category text default null,
   max_results integer default 50
 )
 returns table(
@@ -134,6 +135,7 @@ as $$
         or position(lower(lost_item.location) in lower(search_location)) > 0
         or position(lower(search_location) in lower(lost_item.location)) > 0)
       and (search_from is null or lost_item.found_at >= search_from)
+      and (search_category is null or lost_item.category = search_category)
   )
   select
     to_jsonb(candidates.lost_item) - 'embedding',
@@ -151,10 +153,10 @@ as $$
 $$;
 
 revoke all on function public.match_lost_items(
-  extensions.vector, text, text, date, integer
+  extensions.vector, text, text, date, text, integer
 ) from public, authenticated;
 grant execute on function public.match_lost_items(
-  extensions.vector, text, text, date, integer
+  extensions.vector, text, text, date, text, integer
 ) to anon;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -252,6 +254,7 @@ $$;
 
 revoke all on function public.get_my_lost_items(jsonb) from public, anon, authenticated;
 grant execute on function public.get_my_lost_items(jsonb) to anon;
+grant execute on function public.get_my_lost_items(jsonb) to service_role;
 
 create or replace function public.edit_lost_item(
   p_item_id text,
@@ -323,5 +326,47 @@ revoke all on function public.edit_lost_item(
 grant execute on function public.edit_lost_item(
   text, text, jsonb, extensions.vector
 ) to anon;
+
+create or replace function public.delete_my_lost_item(
+  p_item_id text,
+  p_edit_token text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  deleted_photos jsonb;
+begin
+  if p_item_id is null or length(p_item_id) not between 1 and 40
+    or p_edit_token is null or length(p_edit_token) not between 40 and 100 then
+    raise exception '管理憑證無效，請從此瀏覽器的「我的上傳」重新操作'
+      using errcode = '42501';
+  end if;
+
+  delete from public.lost_items as item
+  using public.lost_item_edit_keys as edit_key
+  where item.id = p_item_id
+    and edit_key.item_id = item.id
+    and edit_key.token_hash = pg_catalog.encode(
+      pg_catalog.sha256(pg_catalog.convert_to(p_edit_token, 'UTF8')),
+      'hex'
+    )
+  returning item.photos into deleted_photos;
+
+  if deleted_photos is null then
+    raise exception '找不到此筆資料的有效管理憑證或通報已不存在'
+      using errcode = 'P0002';
+  end if;
+
+  return deleted_photos;
+end;
+$$;
+
+revoke all on function public.delete_my_lost_item(text, text)
+  from public, anon, authenticated;
+grant execute on function public.delete_my_lost_item(text, text)
+  to service_role;
 
 notify pgrst, 'reload schema';
