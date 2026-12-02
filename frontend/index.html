@@ -287,6 +287,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.confirm){S.confir
 document.addEventListener('input',e=>{const p=e.target.dataset.bind;if(p&&e.target.tagName!=='SELECT'){set(p,e.target.value);if(e.target.dataset.bind.startsWith('found.tags.'))e.target.size=Math.max(1,[...e.target.value].length)}});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
  if(d.bind&&t.type==='date'&&t.id==='ld1'&&t.value>ymd(new Date())){set(d.bind,'');return fail('遺失日期不可晚於今天')}
+ if(d.bind==='editForm.foundAt'&&t.type==='date'&&t.value>ymd(new Date())){set(d.bind,'');return fail('拾獲日期不可晚於今天')}
  if(d.bind&&(t.tagName==='SELECT'||t.type==='date')){set(d.bind,t.value);re()}
  if(d.file&&t.files[0]){const file=t.files[0];if(d.file==='found'&&S.found.photoFiles.length>=3){t.value='';return fail('每筆通報最多上傳 3 張照片')}if(!IMAGE_TYPES[file.type]){t.value='';return fail('照片僅支援 JPEG、PNG 或 WebP 格式')}if(file.size>8*1024*1024){t.value='';return fail('單張照片不可超過 8 MB')}const u=URL.createObjectURL(file);S.categoryWarning=null;S.found.photos.push(u);S.found.photoFiles.push(file);S.found.photoPaths.push(null);S.err='';re()}});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-go],[data-act]');if(!b)return;const{go:g,act,i,v,id}=b.dataset,f=S.found,l=S.lost;
