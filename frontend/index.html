@@ -144,9 +144,11 @@ async analyze(f){
  return{blocked:false,cat:body.category||'',color:body.color||'',imageCategories:body.imageCategories,other1:body.tags[0]||'',other2:body.tags[1]||'',other3:body.tags[2]||''}
 },
 async report(f,id,editToken){
+ const location=foundLocation(f);
+ if(!location)throw Error('請選擇或填寫拾獲地點');
  const t=f.tags,editTokenHash=await sha256Hex(editToken),embedding=await this.embed(itemSearchText(f.title,t)),photoPaths=[];
  for(let i=0;i<f.photoFiles.length;i++)photoPaths.push(f.photoPaths[i]||await uploadPhoto(f.photoFiles[i]));
- const values={id,name:f.title.trim(),category:t.cat||'其他',color:t.color,material:'',features:'',other_feature_1:t.other1.trim(),other_feature_2:t.other2.trim(),other_feature_3:t.other3.trim(),keywords:[f.title,t.cat,t.color,t.other1,t.other2,t.other3].filter(Boolean).join(' ').slice(0,1000),embedding,location:f.area==='other'?f.areaOther.trim():f.area,found_at:ymd(new Date()),pickup_location:f.store==='onsite'?'留在原處':f.storeOther.trim(),contact:f.contact.trim(),photos:photoPaths,edit_token_hash:editTokenHash,status:'pending',created_at:new Date().toISOString()};
+ const values={id,name:f.title.trim(),category:t.cat||'其他',color:t.color,material:'',features:'',other_feature_1:t.other1.trim(),other_feature_2:t.other2.trim(),other_feature_3:t.other3.trim(),keywords:[f.title,t.cat,t.color,t.other1,t.other2,t.other3].filter(Boolean).join(' ').slice(0,1000),embedding,location,found_at:ymd(new Date()),pickup_location:f.store==='onsite'?'留在原處':f.storeOther.trim(),contact:f.contact.trim(),photos:photoPaths,edit_token_hash:editTokenHash,status:'pending',created_at:new Date().toISOString()};
  const rows=await supabaseRequest('/rest/v1/lost_items?select=id,name,category,color,features,other_feature_1,other_feature_2,other_feature_3,keywords,location,found_at,pickup_location,contact,photos,status',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(values)});
  if(!rows?.length)throw Error('通報已送出，但 Supabase 未回傳新增資料');
  return apiItem(rows[0])
@@ -201,9 +203,10 @@ async search(q){
 const itemSearchText=(title,tags)=>[`標題：${title.trim()}`,tags.cat&&`類別：${tags.cat}`,tags.color&&`顏色：${tags.color}`,tags.other1&&`特徵：${tags.other1.trim()}`,tags.other2&&`特徵：${tags.other2.trim()}`,tags.other3&&`特徵：${tags.other3.trim()}`].filter(Boolean).join('\n').trim();
 
 /* ===== 狀態 ===== */
-const fresh=()=>({found:{title:'',photos:[],photoFiles:[],photoPaths:[],area:'',areaOther:'',store:'onsite',storeOther:'',contact:'',tags:{cat:'',color:'',other1:'',other2:'',other3:''}},lost:{desc:'',area:'',areaOther:'',from:'',category:''},adv:false,res:null,pick:null,last:null,from:'',flt:[],claimed:null,confirm:false,deleteItem:null,categoryWarning:null,showLowScoreResults:false,myItems:[],editing:null,editForm:null,err:''});
+const fresh=()=>({found:{title:'',photos:[],photoFiles:[],photoPaths:[],area:'行政大樓',areaOther:'',store:'onsite',storeOther:'',contact:'',tags:{cat:'',color:'',other1:'',other2:'',other3:''}},lost:{desc:'',area:'',areaOther:'',from:'',category:''},adv:false,res:null,pick:null,last:null,from:'',flt:[],claimed:null,confirm:false,deleteItem:null,categoryWarning:null,showLowScoreResults:false,myItems:[],editing:null,editForm:null,err:''});
 let S=fresh(),cur='';
 const set=(p,v)=>{const k=p.split('.'),l=k.pop();k.reduce((o,x)=>o[x],S)[l]=v};
+const foundLocation=f=>f.area==='other'?f.areaOther.trim():f.area;
 
 /* ===== 共用元件 ===== */
 const hd=(t,back,step)=>`<div class="hd"><button class="bk" data-go="${back}" aria-label="返回上一步">${ic('back')}</button><div><h2>${t}</h2>${step?`<small>步驟 ${step} / 2</small>`:''}</div></div>${step?`<div class="bar"><i class="on"></i><i class="${step>1?'on':''}"></i></div>`:''}`;
@@ -308,10 +311,11 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-go],
  else if(act==='toStep2'){
   if(!f.photos.length)return fail('請至少上傳 1 張物品照片才能繼續');
   if(!f.title.trim())return fail('請填寫物品標題');
-   if(f.area==='other'&&!f.areaOther.trim())return fail('請輸入拾獲地點');
+   if(!foundLocation(f))return fail('請選擇或填寫拾獲地點');
    if(f.store==='other'&&!f.storeOther.trim())return fail('請輸入保管地點');
    busy('Azure Vision 與 AI 正在整理物品特徵⋯');const analysis=await API.analyze(f);busy();if(analysis.blocked){f.photos.forEach(URL.revokeObjectURL);S.found=fresh().found;go('safety-warning');return}if(new Set(analysis.imageCategories).size>1){S.categoryWarning={categories:analysis.imageCategories,analysis};re();return}S.categoryWarning=null;f.tags=analysis;go('found-2')}
  else if(act==='report'){
+  if(!foundLocation(f))return fail('請選擇或填寫拾獲地點');
   const featureFields=[['其他特徵1',f.tags.other1],['其他特徵2',f.tags.other2],['其他特徵3',f.tags.other3]];
   const combinedFeature=featureFields.find(([,value])=>/[、,，;；\n]/.test(value));
   if(combinedFeature)return fail(`${combinedFeature[0]}請只填一項特徵`);
