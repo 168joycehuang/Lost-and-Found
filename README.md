@@ -46,7 +46,7 @@ python3 -m http.server 8000 --directory frontend
 
 網站使用 GitHub Pages 發佈。專案的部署工作流程會在 `main` 分支更新時，自動發佈 `frontend/` 目錄；GitHub Pages 亦可從 Actions 手動執行部署。
 
-每次部署時，GitHub Actions 會執行 Python 腳本，從知識清單隨機挑選一則寫入首頁資料檔；該版本的訪客會看到同一則，下一次部署會重新抽選。此功能不連接 Supabase，也不影響 AI 辨識。
+每次部署時，GitHub Actions 會執行 Python 腳本，將知識清單寫入首頁資料檔；首頁每次開啟時會隨機顯示一則，點擊任意處即可關閉。此功能不連接 Supabase，也不影響 AI 辨識。
 
 Supabase 與 AI 服務須由專案管理者在各自的管理平台完成設定及部署。資料庫結構更新請依版本順序套用 [`supabase/migrations/`](supabase/migrations/) 中尚未執行的更新；全新環境則依專案管理者提供的初始化流程設定。
 

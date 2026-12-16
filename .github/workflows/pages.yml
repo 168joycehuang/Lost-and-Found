@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@v4
       - name: Test Python generator
         run: python3 -m unittest discover -s tests
-      - name: Generate homepage pinecone fact
+      - name: Generate homepage pinecone facts
         run: python3 scripts/generate_pinecone_fact.py
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
