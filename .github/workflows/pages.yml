@@ -23,6 +23,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Test Python generator
+        run: python3 -m unittest discover -s tests
+      - name: Generate homepage pinecone fact
+        run: python3 scripts/generate_pinecone_fact.py
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload site artifact

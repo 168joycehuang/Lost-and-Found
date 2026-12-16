@@ -10,6 +10,7 @@
 - **領取流程**：確認物品資訊後標記為已領取，避免重複領取。
 - **我的上傳**：在原使用的瀏覽器檢視、編輯或刪除自己建立的通報。
 - **地點與類別選單**：使用校園地點分類與固定物品類別，讓通報資料格式一致。
+- **松果小知識**：首頁隨機顯示一則松果知識，點擊任意處即可關閉。
 
 ## 系統架構
 
@@ -23,6 +24,7 @@
 
 - [`frontend/index.html`](frontend/index.html)：主要介面、畫面呈現與互動流程。
 - [`frontend/config.js`](frontend/config.js)：前端連線設定。此檔會隨網站公開提供，僅放置適合公開的前端設定；請勿在此存放密碼或伺服器端憑證。
+- [`scripts/generate_pinecone_fact.py`](scripts/generate_pinecone_fact.py)：部署時隨機產生首頁顯示的松果小知識資料。
 - [`frontend/assets/`](frontend/assets)：網站使用的圖片與圖示資源。
 - [`supabase/functions/`](supabase/functions)：伺服器端 AI 與資料處理功能。
 - [`supabase/migrations/`](supabase/migrations)：資料結構與功能的版本更新紀錄。
@@ -43,6 +45,8 @@ python3 -m http.server 8000 --directory frontend
 ## 部署
 
 網站使用 GitHub Pages 發佈。專案的部署工作流程會在 `main` 分支更新時，自動發佈 `frontend/` 目錄；GitHub Pages 亦可從 Actions 手動執行部署。
+
+每次部署時，GitHub Actions 會執行 Python 腳本，從知識清單隨機挑選一則寫入首頁資料檔；該版本的訪客會看到同一則，下一次部署會重新抽選。此功能不連接 Supabase，也不影響 AI 辨識。
 
 Supabase 與 AI 服務須由專案管理者在各自的管理平台完成設定及部署。資料庫結構更新請依版本順序套用 [`supabase/migrations/`](supabase/migrations/) 中尚未執行的更新；全新環境則依專案管理者提供的初始化流程設定。
 
